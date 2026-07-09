@@ -15,11 +15,16 @@ Tree :: struct {
 }
 
 init :: proc(cap: int) -> Tree {
-	return {
-		nodes = make([dynamic]Node, 1, cap),
+	tree := Tree {
+		nodes     = make([dynamic]Node, 0, cap),
 		child_map = make(map[u16][dynamic]Node),
-		removed = make([dynamic]u16, 0, 10),
+		removed   = make([dynamic]u16, 0, 10),
 	}
+
+	// add root node
+	append(&tree.nodes, create_node(0, 0))
+
+	return tree
 }
 
 destroy :: proc(tree: ^Tree) {
@@ -32,18 +37,17 @@ destroy :: proc(tree: ^Tree) {
 	delete(tree.child_map)
 }
 
-// Adds node to ui. Will return root and a failure reason when failing.
+// Adds node to ui. Will return NONE and a failure reason when failing.
 add_node :: proc(tree: ^Tree, parent: Node) -> (Node, Ui_Failure) {
 	parent_index := get_index(parent)
-	if !node_exists(tree, parent_index) {
-		return 0, Ui_Failure.PARENT_DOES_NOT_EXIST
+	if !node_index_exists(tree, parent_index) {
+		return NONE, Ui_Failure.PARENT_DOES_NOT_EXIST
 	}
 
 	node_index := u16(len(tree.nodes))
 	node := create_node(node_index, parent_index)
 
 	append(&tree.nodes, node)
-
 
 	if parent_index not_in tree.child_map {
 		tree.child_map[parent_index] = make([dynamic]Node, 0, 2)
@@ -55,20 +59,14 @@ add_node :: proc(tree: ^Tree, parent: Node) -> (Node, Ui_Failure) {
 
 // --- fetching data --- //
 
-// returns parent. If parent don't exist, return root and failure reason
-get_parent_error :: proc(tree: ^Tree, node: Node) -> (Node, Ui_Failure) {
-	parent_index := get_parent_index(node)
 
-	if !node_exists(tree, parent_index) {
-		return 0, Ui_Failure.PARENT_DOES_NOT_EXIST
-	}
-
-	return tree.nodes[parent_index], .NONE
-}
-
-// Returns parent. Has no safeguards, if you want safeguard and error propegation use get_parent_error
+// On Success: returns parent node.
+// On Failure: returns NONE ( u32(0) )
 get_parent :: proc(tree: ^Tree, node: Node) -> Node {
 	parent_index := get_parent_index(node)
+	if !node_index_exists(tree, parent_index) {
+		return NONE
+	}
 	return tree.nodes[parent_index]
 }
 
@@ -97,22 +95,14 @@ get_children :: proc {
 
 // ---- checks --- //
 
-// checks if node exists
-@(private = "file")
-node_exists_by_index :: #force_inline proc(tree: ^Tree, node_index: u16) -> bool {
-	return int(node_index) < len(tree.nodes) && !is_removed(tree, node_index)
+node_index_exists :: proc(tree: ^Tree, index: u16) -> bool {
+	return int(index) < len(tree.nodes)
 }
 
 // checks if node exists
-@(private = "file")
-node_exists_by_node :: #force_inline proc(tree: ^Tree, node: Node) -> bool {
-	return node_exists_by_index(tree, get_index(node))
-}
-
-// checks if node exists
-node_exists :: proc {
-	node_exists_by_index,
-	node_exists_by_node,
+node_exists :: #force_inline proc(tree: ^Tree, node: Node) -> bool {
+	index := get_index(node)
+	return int(index) < len(tree.nodes) && tree.nodes[index] == node
 }
 
 // checks if node was recently removed. Should be cleared every frame, in order to keep searches short.
@@ -137,7 +127,7 @@ debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int) {
 	}
 
 	index := get_index(node)
-	parent, failure := get_parent_error(tree, node)
+	parent := get_parent(tree, node)
 	parent_index := get_index(parent)
 
 	fmt.printfln(

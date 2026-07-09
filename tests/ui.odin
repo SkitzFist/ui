@@ -19,10 +19,9 @@ parent_of_root_is_root :: proc(t: ^testing.T) {
 	tree := ui.init(5)
 	defer ui.destroy(&tree)
 
-	parent, failure := ui.get_parent_error(&tree, ui.ROOT)
+	parent := ui.get_parent(&tree, ui.ROOT)
 
-	testing.expect(t, failure == .NONE, "No failure expected")
-	testing.expect(t, parent == ui.ROOT, "Roots parent should be root ")
+	testing.expect(t, parent == ui.ROOT, "Root should have itself as parent")
 }
 
 @(test)
@@ -107,6 +106,18 @@ node_exists :: proc(t: ^testing.T) {
 				get_error_string(tree, "Non_existant should not exist"),
 			)
 		},
+	)
+}
+
+@(test)
+removed_node_is_not_equal :: proc(t: ^testing.T) {
+	node := ui.create_node(0, 0)
+	removed := ui.set_removed(node, true)
+
+	testing.expect(
+		t,
+		node != removed,
+		"A node with removed bit set, should never equal one with the removed field unset",
 	)
 }
 
