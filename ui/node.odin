@@ -23,25 +23,22 @@ REMOVED: Bit_Field : {bits = 1, shift = GENERATION.shift + GENERATION.bits}
 TOTAL_BITS :: INDEX.bits + PARENT_INDEX.bits + GENERATION.bits + REMOVED.bits
 #assert(TOTAL_BITS <= 64)
 
-@(private)
 get_index :: #force_inline proc(node: Node) -> u16 {
 	return get_field(node, INDEX, u16)
 }
 
-@(private)
 get_parent_index :: #force_inline proc(node: Node) -> u16 {
 	return get_field(node, PARENT_INDEX, u16)
 }
 
-@(private)
 get_generation :: #force_inline proc(node: Node) -> u8 {
 	return get_field(node, GENERATION, u8)
 }
 
-@(private)
 increment_generation :: #force_inline proc(node: Node) -> Node {
 	current := get_generation(node)
-	new := (current + 1) % 255
+	// generations start at 1
+	new := ((current + 1) % 254) + 1
 	return set_field(node, GENERATION, new)
 }
 

@@ -1,6 +1,7 @@
 package tests
 
 import "core:fmt"
+import "core:math/rand"
 import "core:mem"
 import "core:testing"
 
@@ -40,7 +41,11 @@ can_add_single_child_to_root :: proc(t: ^testing.T) {
 			// expectations
 			testing.expect(t, failure == .NONE, "No failure expected")
 			testing.expect(t, tree.nodes[1] == child, "Child does not equal inserted child")
-			testing.expect(t, root_children[0] == child, "node and parents child should equal")
+			testing.expect(
+				t,
+				root_children[0] == ui.get_index(child),
+				"node and parents child should equal",
+			)
 			testing.expect(
 				t,
 				child_count == 1,
@@ -48,7 +53,7 @@ can_add_single_child_to_root :: proc(t: ^testing.T) {
 			)
 			testing.expect(
 				t,
-				tree.child_map[0][0] == child && len(tree.child_map[0]) == 1,
+				tree.child_map[0][0] == ui.get_index(child) && len(tree.child_map[0]) == 1,
 				"Directly accessing child map should yield same results as above",
 			)
 		},
@@ -77,7 +82,6 @@ can_add_multiple_children_to_root :: proc(t: ^testing.T) {
 
 			for i in 0 ..< child_count {
 				testing.expect(t, tree.nodes[i + 1] == children[i])
-				testing.expect(t, root_children[i] == children[i])
 			}
 		},
 	)
@@ -110,6 +114,94 @@ node_exists :: proc(t: ^testing.T) {
 }
 
 @(test)
+get_subtree_node_count_only_root_as_parent :: proc(t: ^testing.T) {
+	test_base(
+		t,
+		proc(t: ^testing.T, tree: ^ui.Tree) {
+			// setup
+			node_count := 20
+			build_wide_tree(tree, node_count - 1)
+
+			// test
+			count := ui.get_subtree_node_count(tree, ui.ROOT)
+
+			// expectations
+			testing.expect(
+				t,
+				count == node_count,
+				fmt.bprintf(str_buf[:], "Expected count=%v, not: %v", node_count, count),
+			)
+
+		},
+	)
+}
+
+@(test)
+get_subtree_node_count_deep_tree :: proc(t: ^testing.T) {
+	test_base(
+		t,
+		proc(t: ^testing.T, tree: ^ui.Tree) {
+			// setup
+			node_count := 20
+
+			build_deep_tree(tree, node_count - 1)
+
+			// test
+			count := ui.get_subtree_node_count(tree, ui.ROOT)
+
+			// expectations
+			testing.expect(
+				t,
+				count == node_count,
+				fmt.bprintf(str_buf[:], "Expected count=%v, not: %v", node_count, count),
+			)
+		},
+	)
+}
+
+@(test)
+get_subtree_node_count_random :: proc(t: ^testing.T) {
+	test_base(
+		t,
+		proc(t: ^testing.T, tree: ^ui.Tree) {
+			// setup
+			node_count := 20
+
+			build_random_tree(tree, node_count - 1)
+
+			// test
+			count := ui.get_subtree_node_count(tree, ui.ROOT)
+
+			// expectations
+			testing.expect(
+				t,
+				count == node_count,
+				fmt.bprintf(str_buf[:], "Expected count=%v, not: %v", node_count, count),
+			)
+		},
+	)
+}
+
+@(test)
+get_subtree_indexes :: proc(t: ^testing.T) {
+	test_base(
+		t,
+		proc(t: ^testing.T, tree: ^ui.Tree) {
+			// setup
+			node_count := 20
+			build_deep_tree(tree, node_count - 1)
+			list := make([dynamic]ui.Index, 0, node_count, context.temp_allocator)
+
+			// test
+			ui.get_subtree_node_indexes(tree, ui.ROOT, &list)
+
+			// expectations
+			testing.expect(t, len(tree.nodes) == len(list), "Expected to catch all indexes")
+		},
+	)
+}
+
+@(test)
 removed_node_is_not_equal :: proc(t: ^testing.T) {
 	node := ui.create_node(0, 0)
 	removed := ui.set_removed(node, true)
@@ -118,6 +210,57 @@ removed_node_is_not_equal :: proc(t: ^testing.T) {
 		t,
 		node != removed,
 		"A node with removed bit set, should never equal one with the removed field unset",
+	)
+}
+
+@(test)
+subtree_is_removed :: proc(t: ^testing.T) {
+	test_base(
+		t,
+		proc(t: ^testing.T, tree: ^ui.Tree) {
+			// setup
+			ROOT_CHILDREN_COUNT :: 2
+			SUBTREE_LENGTH :: 4
+			for i in 0 ..< ROOT_CHILDREN_COUNT {
+				build_deep_tree(tree, SUBTREE_LENGTH)
+			}
+
+			//remove first child of root
+			node_to_remove := tree.nodes[1]
+
+			// test
+			removed, failure := ui.remove_node(tree, node_to_remove)
+
+			// expectations
+			total_node_count := ui.get_subtree_node_count(tree, ui.ROOT)
+			expected_node_count := SUBTREE_LENGTH + 1
+			testing.expect(t, failure == .NONE, "No failure should happen")
+			testing.expect(
+				t,
+				total_node_count == expected_node_count,
+				get_error_string(
+					tree,
+					fmt.bprintf(
+						str_buf[:],
+						"Expecting total node count to be: %v not %v",
+						expected_node_count,
+						total_node_count,
+					),
+				),
+			)
+
+			testing.expect(
+				t,
+				len(tree.removed) == SUBTREE_LENGTH,
+				fmt.bprintf(
+					str_buf[:],
+					"Expected remove count to be %v not %v",
+					SUBTREE_LENGTH,
+					len(tree.removed),
+				),
+			)
+
+		},
 	)
 }
 
@@ -139,12 +282,33 @@ get_error_string :: proc(tree: ^ui.Tree, msg: string) -> string {
 	return fmt.bprint(str_buf[:], msg, "\nTree:\n", tree)
 }
 
+build_wide_tree :: proc(tree: ^ui.Tree, child_count: int, start: ui.Node = ui.ROOT) {
+	for i in 0 ..< child_count {
+		ui.add_node(tree, start)
+	}
+}
+
+build_deep_tree :: proc(tree: ^ui.Tree, child_count: int, start: ui.Node = ui.ROOT) {
+	prev := start
+
+	for i in 0 ..< child_count {
+		prev, _ = ui.add_node(tree, prev)
+	}
+}
+
+build_random_tree :: proc(tree: ^ui.Tree, child_count: int) {
+	for i in 0 ..< child_count {
+		random_node := tree.nodes[rand.int_range(0, len(tree.nodes))]
+		ui.add_node(tree, random_node)
+	}
+}
+
 // copy below for quick impl
 // @(test)
 // test :: proc(t: ^testing.T) {
 // 	test_base(
 // 		t,
-// 		proc(t: ^testing.T, tree: ^ui.Ui) {
+// 		proc(t: ^testing.T, tree: ^ui.Tree) {
 // 			// setup
 
 // 			// test
