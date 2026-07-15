@@ -1,6 +1,8 @@
 package ui
 
+import "core:container/intrusive/list"
 import "core:fmt"
+import "core:mem"
 
 Ui_Failure :: enum {
 	NONE,
@@ -198,6 +200,20 @@ get_subtree_node_indexes_internal :: proc(tree: ^Tree, node: Node, list: ^[dynam
 	}
 }
 
+get_sorted :: proc(
+	tree: ^Tree,
+	start_node: Node = ROOT,
+	allocator: mem.Allocator = context.temp_allocator,
+) -> [dynamic]Node {
+	count := get_subtree_node_count(tree, start_node)
+	indexes := make([dynamic]Index, 0, count, context.temp_allocator)
+	get_subtree_node_indexes(tree, start_node, &indexes)
+
+	fmt.println("\nIndexes:", indexes)
+
+	return {}
+}
+
 // ---- checks --- //
 
 
@@ -214,12 +230,26 @@ node_exists :: #force_inline proc(tree: ^Tree, node: Node) -> bool {
 
 // ---- DEBUG ---- //
 debug_print_tree :: proc(tree: ^Tree) {
-	debug_print_tree_node(tree, ROOT, 0)
+	debug_print_tree_node(tree, ROOT, 0, false)
 }
 
-debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int) {
-	for i in 0 ..< depth {
-		fmt.print("*", sep = "")
+debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int, is_last_child: bool) {
+
+	if (depth != 1) {
+		fmt.print("|")
+	}
+
+	if depth != 0 {
+		for i in 0 ..< depth - 1 {
+			fmt.print("   ", sep = "")
+		}
+
+		if is_last_child {
+			fmt.print("└--")
+		} else {
+			fmt.print("├--")
+		}
+
 	}
 
 	index := get_index(node)
@@ -227,7 +257,7 @@ debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int) {
 	parent_index := get_index(parent)
 
 	fmt.printfln(
-		" Node %v (index: %v, parent: %v, parent_index: %v)",
+		"Node %v (index: %v, parent: %v, parent_index: %v)",
 		node,
 		index,
 		parent,
@@ -236,8 +266,8 @@ debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int) {
 
 	children, error := tree.child_map[index]
 
-	for child_index in children {
-		debug_print_tree_node(tree, tree.nodes[child_index], depth + 1)
+	for child_index, i in children {
+		debug_print_tree_node(tree, tree.nodes[child_index], depth + 1, i == len(children) - 1)
 	}
 }
 
