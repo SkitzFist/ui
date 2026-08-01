@@ -1,0 +1,4 @@
+# TODO
+
+[] Create tree from "list". Should be able to feed a string/list/file with the node hiearchy and build that tree. (like html)
+

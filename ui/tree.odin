@@ -1,6 +1,5 @@
 package ui
 
-import "core:container/intrusive/list"
 import "core:fmt"
 import "core:mem"
 
@@ -270,4 +269,3 @@ debug_print_tree_node :: proc(tree: ^Tree, node: Node, depth: int, is_last_child
 		debug_print_tree_node(tree, tree.nodes[child_index], depth + 1, i == len(children) - 1)
 	}
 }
-
